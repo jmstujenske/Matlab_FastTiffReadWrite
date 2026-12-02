@@ -53,7 +53,7 @@ function [imData,info]=bigread4(path_to_file,sframe,num2read,info)
 if ~exist(path_to_file,'file')
     error(['File ',path_to_file,' not found.'])
 end
-[~,~,ext] = fileparts(path_to_file);
+[folder,~,ext] = fileparts(path_to_file);
 if nargin==2 && ~isempty(sframe)
     num2read=sframe;
     sframe=1;
@@ -127,9 +127,23 @@ if strcmpi(ext,'.tiff') || strcmpi(ext,'.tif')
                 end
                 return;
             end
+        elseif numFrames==1 && num2read~=1
+        imagej_bigtiff=true;
+        numFramesStr = regexp(info(1).ImageDescription, 'images=(\d*)', 'tokens');
+        if ~isempty(numFramesStr)
+            numFrames = max(numFrames,str2double(numFramesStr{1}{1}));
+                    else
+            numFramesStr = regexp(info(1).ImageDescription, 'frames=(\d*)', 'tokens');
+            if ~isempty(numFramesStr)
+                numFrames = max(numFrames,str2double(numFramesStr{1}{1}));
+            end
+        end
+        info=repmat(info,1,numFrames);
         end
     end
+    
     if providedinfo
+        num2read=min(num2read,length(info));
         info=info(sframe:num2read+sframe-1);
         sframe=1;
         numFrames=length(info);
