@@ -1,4 +1,4 @@
-function FastTiffSave(vid,filename,frame_start,frame_end,info)
+function FastTiffSave(vid,filename,frame_start,frame_end,info,data_class)
 %function FastTiffSave(vid,filename,frame_start,frame_end,info)
 %Saves Image Stack at speed comparable to ImageJ
 %
@@ -12,6 +12,7 @@ function FastTiffSave(vid,filename,frame_start,frame_end,info)
 %info (optional) = Tiff tag structure (as from readtifftags)
 %                  The only ones utilized are XResolution,
 %                  ImageDescription, and Compression. Can add manually.
+%data_class (options) = class to save as (default: original)
 %
 %Outputs: None; Video will be saved as .tif
 %
@@ -78,6 +79,9 @@ compress=[];
 if nargin<5
     info=[];
 end
+if nargin<6
+    data_class=[];
+end
 if ~isempty(info)
     if isfield(info,'ImageDescription')
         imagedesc=info.ImageDescription;
@@ -116,6 +120,10 @@ else
     TiffWriter=Fast_BigTiff_Write(filename,Xres,compress,imagedesc);
 end
 %tic;
-for a=frame_start:frame_end;TiffWriter.WriteIMG(vid(:,:,a)');end;close(TiffWriter);
+if isempty(data_class)
+    for a=frame_start:frame_end;TiffWriter.WriteIMG(vid(:,:,a)');end;close(TiffWriter);
+else
+    for a=frame_start:frame_end;TiffWriter.WriteIMG(cast(vid(:,:,a)',data_class));end;close(TiffWriter);
+end
 %duration=toc;
 % disp(['File Saved in ',num2str(duration),' seconds'])

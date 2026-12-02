@@ -96,34 +96,37 @@ if strcmpi(ext,'.tiff') || strcmpi(ext,'.tif')
     end
     imagej_bigtiff=false;
     if isfield(info,'ImageDescription')
-        if contains(path_to_file,'.ome')
+        if contains(path_to_file,'.ome') && (~isfield(info,'force_noome') || ~info.force_noome)
             imd=char(info(1).ImageDescription(:)');
-            nZ=regexp(imd,'SizeZ="(\d*)', 'tokens');
-            nC=regexp(imd,'SizeC="(\d*)', 'tokens');
-            nT=regexp(imd,'SizeT="(\d*)', 'tokens');
-            totalimages=str2double(nZ{1}{1})*str2double(nC{1}{1})*str2double(nT{1}{1});
-            if totalimages>length(info)
-                disp('OME file that did not parse correctly. Will try to open with bioformats plugin as alternative.')
-                if ~exist('bfopen.m','file')
-                    error('Please install bioformats plugin: https://www.openmicroscopy.org/bio-formats/downloads/');
+            nZ=regexp(imd,' SizeZ="(\d*)', 'tokens');
+            if ~isempty(nZ)
+                nC=regexp(imd,' SizeC="(\d*)', 'tokens');
+                nT=regexp(imd,' SizeT="(\d*)', 'tokens');
+                filenames=regexp(imd,'<UUID FileName="([^"]+)"','tokens');
+                totalimages=str2double(nZ{1}{1})*str2double(nC{1}{1})*str2double(nT{1}{1});
+                info.force_noome=true;
+                bad=false;
+                try
+                imData=bigread4(fullfile(folder,filenames{1}{1}),[],[],info);
+                for f=2:length(filenames)
+                    curr_filename=filenames{f}{1};
+                    curr_full_path=fullfile(folder,curr_filename);
+                    imData=cat(3,imData,bigread4(curr_full_path));
                 end
-                data=bfopen(path_to_file);
-                temp_data=cellfun(@(x) cat(3,x{:,1}),data(:,1),'UniformOutput',false);
-                imData=cat(3,temp_data{:});
+                catch
+                    bad=true;
+                end
+                if bad || (totalimages>size(imData,3))
+                    disp('OME file that did not parse correctly. Will try to open with bioformats plugin as alternative.')
+                    if ~exist('bfopen.m','file')
+                        error('Please install bioformats plugin: https://www.openmicroscopy.org/bio-formats/downloads/');
+                    end
+                    data=bfopen(path_to_file);
+                    temp_data=cellfun(@(x) cat(3,x{:,1}),data(:,1),'UniformOutput',false);
+                    imData=cat(3,temp_data{:});
+                end
                 return;
             end
-        elseif numFrames==1 && num2read~=1
-            imagej_bigtiff=true;
-            numFramesStr = regexp(info(1).ImageDescription, 'images=(\d*)', 'tokens');
-            if ~isempty(numFramesStr)
-                numFrames = max(numFrames,str2double(numFramesStr{1}{1}));
-            else
-                numFramesStr = regexp(info(1).ImageDescription, 'frames=(\d*)', 'tokens');
-                if ~isempty(numFramesStr)
-                    numFrames = max(numFrames,str2double(numFramesStr{1}{1}));
-                end
-            end
-            info=repmat(info,1,numFrames);
         end
     end
     if providedinfo
